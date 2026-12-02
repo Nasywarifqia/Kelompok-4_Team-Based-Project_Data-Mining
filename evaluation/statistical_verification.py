@@ -44,10 +44,10 @@ def build_models(n_features):
         "Decision Tree (CART)": DecisionTreeClassifier(
             criterion="gini", max_depth=12, min_samples_leaf=1, min_samples_split=10, random_state=42
         ),
-        "Naive Bayes": make_pipeline(OrdinalEncoder(categories=categories), CategoricalNB(alpha=2.0)),
+        "Naive Bayes": make_pipeline(OrdinalEncoder(categories=categories), CategoricalNB(alpha=2.0, min_categories=3)),
         "K-Nearest Neighbors": make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=11, n_jobs=-1)),
         "Logistic Regression": make_pipeline(
-            StandardScaler(), LogisticRegression(C=10.0, solver="lbfgs", max_iter=1000, random_state=42)
+            StandardScaler(), LogisticRegression(C=10.0, solver="lbfgs", l1_ratio=0, max_iter=5000, tol=1e-8, random_state=42)
         ),
     }
 

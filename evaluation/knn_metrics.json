@@ -11,5 +11,5 @@
   "Recall (Phishing)": 0.9305,
   "F1-Score (Phishing)": 0.9243,
   "ROC-AUC": 0.976,
-  "Train Time (s)": 0.0015
+  "Train Time (s)": 0.0018
 }
