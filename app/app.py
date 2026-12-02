@@ -1,3 +1,5 @@
+import html
+import ipaddress
 import json
 import re
 import socket
@@ -331,11 +333,35 @@ CSS_STYLES = """
 st.markdown(CSS_STYLES, unsafe_allow_html=True)
 
 
+def _safe_port(parsed) -> int | None:
+    try:
+        return parsed.port
+    except ValueError:
+        return None
+
+
+def _is_private_or_reserved_ip(host: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(host.strip("[]"))
+        return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast
+    except ValueError:
+        return False
+
+
+def _is_external_link(link: str, host_clean: str) -> bool:
+    if not link.startswith("http"):
+        return False
+    link_host = urlparse(link).netloc.split(":")[0].lower()
+    return bool(link_host) and link_host != host_clean and not link_host.endswith("." + host_clean)
+
+
 @st.cache_data(ttl=300, show_spinner=False)
 def probe_live_host(url: str) -> dict:
     """Melakukan pemeriksaan DNS, sertifikat SSL, dan HTML ringan secara otomatis (timeout 2.5 detik)."""
-    parsed = urlparse(url.strip() if "://" in url else f"http://{url.strip()}")
+    raw = url.strip()
+    parsed = urlparse(raw if "://" in raw else f"http://{raw}")
     host = parsed.netloc.split(":")[0].lower()
+    port = _safe_port(parsed)
     result = {
         "reachable": False,
         "dns_valid": False,
@@ -347,11 +373,19 @@ def probe_live_host(url: str) -> dict:
         "has_mailto": False,
         "probe_note": "Offline / Unreachable (lexical fallback)",
     }
-    if not host:
+    if not host or parsed.scheme not in ("http", "https"):
+        return result
+
+    if _is_private_or_reserved_ip(host):
+        result["probe_note"] = "Private/local host skipped (lexical only)"
         return result
 
     try:
-        socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+        addr_info = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+        resolved_ips = [item[4][0] for item in addr_info]
+        if any(_is_private_or_reserved_ip(ip) for ip in resolved_ips):
+            result["probe_note"] = "Private IP resolved; probe blocked"
+            return result
         result["dns_valid"] = True
     except OSError:
         result["probe_note"] = "DNS lookup failed (NXDOMAIN)"
@@ -360,7 +394,7 @@ def probe_live_host(url: str) -> dict:
     if parsed.scheme == "https":
         try:
             ctx = ssl.create_default_context()
-            with socket.create_connection((host, parsed.port or 443), timeout=2.5) as sock:
+            with socket.create_connection((host, port or 443), timeout=2.5) as sock:
                 with ctx.wrap_socket(sock, server_hostname=host) as ssock:
                     cert = ssock.getpeercert()
                     result["ssl_valid"] = True
@@ -377,15 +411,15 @@ def probe_live_host(url: str) -> dict:
             result["reachable"] = True
             ctype = resp.headers.get("Content-Type", "")
             if "text/html" in ctype.lower():
-                html = resp.read(200_000).decode("utf-8", errors="ignore").lower()
-                result["has_iframe"] = "<iframe" in html
-                result["has_mailto"] = "mailto:" in html
-                forms = re.findall(r'<form[^>]+action=["\']([^"\']+)["\']', html)
-                if any(a.startswith("http") and host not in a for a in forms):
+                body = resp.read(200_000).decode("utf-8", errors="ignore").lower()
+                result["has_iframe"] = "<iframe" in body
+                result["has_mailto"] = "mailto:" in body
+                forms = re.findall(r'<form[^>]+action=["\']([^"\']+)["\']', body)
+                if any(_is_external_link(a, host) for a in forms):
                     result["external_sfh"] = True
-                anchors = re.findall(r'<a[^>]+href=["\']([^"\']+)["\']', html)
+                anchors = re.findall(r'<a[^>]+href=["\']([^"\']+)["\']', body)
                 if anchors:
-                    ext = sum(1 for a in anchors if a.startswith("#") or "javascript:" in a or (a.startswith("http") and host not in a))
+                    ext = sum(1 for a in anchors if a.startswith("#") or "javascript:" in a or _is_external_link(a, host))
                     if ext / len(anchors) > 0.5:
                         result["suspicious_anchors"] = True
         result["probe_note"] = "Live DNS + TLS/HTML verified"
@@ -400,6 +434,7 @@ def extract_url_features(url: str, probe: dict):
     parsed = urlparse(clean_url if "://" in clean_url else f"http://{clean_url}")
     host = parsed.netloc.lower()
     host_clean = host.split(":")[0]
+    port = _safe_port(parsed)
 
     features = {col: 1 for col in FEATURE_COLS}
     anomalies, suspicious, safeties = [], [], []
@@ -407,6 +442,7 @@ def extract_url_features(url: str, probe: dict):
     is_ip = bool(re.match(r"^\d{1,3}(\.\d{1,3}){3}$", host_clean))
     if is_ip:
         features["having_IP_Address"] = -1
+        features["Abnormal_URL"] = -1
         anomalies.append("Hostname menggunakan alamat IP langsung")
     else:
         safeties.append("Hostname menggunakan nama domain")
@@ -421,10 +457,12 @@ def extract_url_features(url: str, probe: dict):
     else:
         safeties.append(f"Panjang URL standar ({url_len} karakter)")
 
-    is_shortener = any(s in host for s in SHORTENERS)
+    is_shortener = any(host_clean == s or host_clean.endswith("." + s) for s in SHORTENERS)
     if is_shortener:
         features["Shortining_Service"] = -1
         features["URL_of_Anchor"] = 0
+        features["Links_in_tags"] = 0
+        features["SFH"] = 0
         anomalies.append("Menggunakan layanan URL shortener")
     else:
         safeties.append("Bukan domain shortener")
@@ -441,13 +479,13 @@ def extract_url_features(url: str, probe: dict):
     else:
         safeties.append("Struktur slash protokol normal")
 
-    if "-" in host:
+    if "-" in host_clean:
         features["Prefix_Suffix"] = -1
         anomalies.append("Domain memuat tanda hubung '-'")
     else:
         safeties.append("Domain tanpa tanda hubung '-'")
 
-    dot_count = host.replace("www.", "").count(".")
+    dot_count = host_clean.replace("www.", "").count(".")
     if dot_count >= 3:
         features["having_Sub_Domain"] = -1
         anomalies.append(f"Sub-domain berlapis ({dot_count} titik)")
@@ -457,7 +495,7 @@ def extract_url_features(url: str, probe: dict):
     else:
         safeties.append("Struktur sub-domain normal")
 
-    if "https" in host:
+    if "https" in host_clean:
         features["HTTPS_token"] = -1
         anomalies.append("Token 'https' disisipkan pada nama domain")
 
@@ -478,6 +516,8 @@ def extract_url_features(url: str, probe: dict):
         features["web_traffic"] = -1
         features["Page_Rank"] = -1
         features["Google_Index"] = -1
+        features["Abnormal_URL"] = -1
+        features["Links_pointing_to_page"] = 0
         anomalies.append("DNS tidak teresolusi / domain tidak aktif")
     else:
         features["DNSRecord"] = 1
@@ -487,6 +527,11 @@ def extract_url_features(url: str, probe: dict):
             features["Domain_registeration_length"] = -1
             features["web_traffic"] = 0
             suspicious.append("Tanpa bukti sertifikat TLS jangka panjang")
+
+    if not probe.get("reachable"):
+        features["URL_of_Anchor"] = min(features["URL_of_Anchor"], 0)
+        features["Links_in_tags"] = min(features["Links_in_tags"], 0)
+        features["SFH"] = min(features["SFH"], 0)
 
     if probe.get("suspicious_anchors"):
         features["URL_of_Anchor"] = -1
@@ -501,9 +546,12 @@ def extract_url_features(url: str, probe: dict):
         features["Submitting_to_email"] = -1
         anomalies.append("Form menggunakan skema mailto:")
 
-    if parsed.port and parsed.port not in (80, 443, 8080):
+    if port and port not in (80, 443, 8080):
         features["port"] = -1
-        anomalies.append(f"Port non-standar (:{parsed.port})")
+        anomalies.append(f"Port non-standar (:{port})")
+    elif ":" in host and port is None:
+        features["port"] = -1
+        anomalies.append("Format port pada URL tidak valid")
 
     meta = {
         "scheme": (parsed.scheme or "http").upper(),
@@ -515,11 +563,13 @@ def extract_url_features(url: str, probe: dict):
     return features, meta, anomalies, suspicious, safeties
 
 
+@st.cache_resource(show_spinner=False)
 def load_scaler():
     scaler_file = DATA_DIR / "scaler.pkl"
     return joblib.load(scaler_file) if scaler_file.exists() else None
 
 
+@st.cache_resource(show_spinner=False)
 def get_available_models():
     catalog = {
         "Random Forest": {"file": "random_forest_model.pkl", "needs_scaling": False, "pic": "Wawa"},
@@ -543,6 +593,16 @@ def get_available_models():
     return models
 
 
+@st.cache_data(show_spinner=False)
+def load_test_samples():
+    x_path = DATA_DIR / "X_test.csv"
+    y_path = DATA_DIR / "y_test.csv"
+    if not (x_path.exists() and y_path.exists()):
+        return None, None
+    return pd.read_csv(x_path), pd.read_csv(y_path).squeeze()
+
+
+@st.cache_data(show_spinner=False)
 def load_all_metrics():
     rows = []
     for mf in sorted(EVAL_DIR.glob("*metrics*.json")):
@@ -653,22 +713,22 @@ with tab_detect:
 
             with st.expander("Signal Breakdown", expanded=True):
                 for a in anomalies:
-                    st.markdown(f'<div class="signal-row signal-danger">RISK — {a}</div>', unsafe_allow_html=True)
+                    st.markdown(f'<div class="signal-row signal-danger">RISK — {html.escape(a)}</div>', unsafe_allow_html=True)
                 for s in suspicious:
-                    st.markdown(f'<div class="signal-row signal-warn">WARN — {s}</div>', unsafe_allow_html=True)
+                    st.markdown(f'<div class="signal-row signal-warn">WARN — {html.escape(s)}</div>', unsafe_allow_html=True)
                 for sf in safeties[:4]:
-                    st.markdown(f'<div class="signal-row signal-ok">PASS — {sf}</div>', unsafe_allow_html=True)
+                    st.markdown(f'<div class="signal-row signal-ok">PASS — {html.escape(sf)}</div>', unsafe_allow_html=True)
 
         with col_telemetry:
             st.markdown(f"""
             <div class="panel">
                 <div class="panel-label">Telemetry & Live Probe</div>
                 <table class="telemetry-table">
-                    <tr><td class="telemetry-key">Protocol</td><td class="telemetry-val">{meta.get('scheme', '-')}</td></tr>
-                    <tr><td class="telemetry-key">Host</td><td class="telemetry-val">{meta.get('host', '-')}</td></tr>
-                    <tr><td class="telemetry-key">Length</td><td class="telemetry-val">{meta.get('length', '-')}</td></tr>
-                    <tr><td class="telemetry-key">Host Format</td><td class="telemetry-val">{meta.get('host_type', '-')}</td></tr>
-                    <tr><td class="telemetry-key">Probe Status</td><td class="telemetry-val">{meta.get('probe_status', '-')}</td></tr>
+                    <tr><td class="telemetry-key">Protocol</td><td class="telemetry-val">{html.escape(str(meta.get('scheme', '-')))}</td></tr>
+                    <tr><td class="telemetry-key">Host</td><td class="telemetry-val">{html.escape(str(meta.get('host', '-')))}</td></tr>
+                    <tr><td class="telemetry-key">Length</td><td class="telemetry-val">{html.escape(str(meta.get('length', '-')))}</td></tr>
+                    <tr><td class="telemetry-key">Host Format</td><td class="telemetry-val">{html.escape(str(meta.get('host_type', '-')))}</td></tr>
+                    <tr><td class="telemetry-key">Probe Status</td><td class="telemetry-val">{html.escape(str(meta.get('probe_status', '-')))}</td></tr>
                 </table>
             </div>
             """, unsafe_allow_html=True)
@@ -687,29 +747,78 @@ with tab_detect:
             </div>
             """, unsafe_allow_html=True)
     else:
-        st.caption("Sesuaikan indikator UCI secara manual (-1: Phishing, 0: Mencurigakan, 1: Aman)")
+        st.caption("Sesuaikan ke-30 indikator UCI secara manual (-1: Phishing, 0: Mencurigakan, 1: Aman) atau muat sampel berlabel dari X_test.")
+        X_test_samples, y_test_samples = load_test_samples()
+        base_vals = {col: 1 for col in FEATURE_COLS}
+        loaded_label_note = None
+        if X_test_samples is not None and y_test_samples is not None:
+            sample_opt = st.selectbox(
+                "Preset Sampel Uji (X_test)",
+                ["Manual Default (Semua +1)", "Contoh Phishing (X_test)", "Contoh Legitimate (X_test)"],
+            )
+            if sample_opt == "Contoh Phishing (X_test)":
+                phish_indices = y_test_samples[y_test_samples == 1].index
+                idx = st.number_input("Indeks baris Phishing", min_value=0, max_value=len(phish_indices) - 1, value=0, step=1)
+                row_idx = int(phish_indices[int(idx)])
+                base_vals = {col: int(X_test_samples.iloc[row_idx][col]) for col in FEATURE_COLS}
+                loaded_label_note = f"Sampel X_test baris #{row_idx} • Label Aktual: Phishing (1)"
+            elif sample_opt == "Contoh Legitimate (X_test)":
+                legit_indices = y_test_samples[y_test_samples == 0].index
+                idx = st.number_input("Indeks baris Legitimate", min_value=0, max_value=len(legit_indices) - 1, value=0, step=1)
+                row_idx = int(legit_indices[int(idx)])
+                base_vals = {col: int(X_test_samples.iloc[row_idx][col]) for col in FEATURE_COLS}
+                loaded_label_note = f"Sampel X_test baris #{row_idx} • Label Aktual: Legitimate (0)"
+        if loaded_label_note:
+            st.info(loaded_label_note)
+
+        def _pick(label: str, col: str, opts: list[int], fmt=None):
+            val = base_vals.get(col, opts[0])
+            idx = opts.index(val) if val in opts else 0
+            kwargs = {"index": idx, "key": f"man_{col}_{val}"}
+            if fmt is not None:
+                kwargs["format_func"] = fmt
+            return st.selectbox(label, opts, **kwargs)
+
         c1, c2, c3 = st.columns(3)
         with c1:
-            features_dict["having_IP_Address"] = st.selectbox("Host Berupa IP", [1, -1], format_func=lambda x: "Domain (+1)" if x == 1 else "IP Address (-1)")
-            features_dict["URL_Length"] = st.selectbox("Panjang URL", [1, 0, -1], format_func=lambda x: "<54 (+1)" if x == 1 else ("54-75 (0)" if x == 0 else ">=75 (-1)"))
-            features_dict["Shortining_Service"] = st.selectbox("URL Shortener", [1, -1], format_func=lambda x: "Tidak (+1)" if x == 1 else "Ya (-1)")
-            features_dict["Prefix_Suffix"] = st.selectbox("Tanda '-' Domain", [1, -1], format_func=lambda x: "Tidak (+1)" if x == 1 else "Ada (-1)")
-            features_dict["having_Sub_Domain"] = st.selectbox("Sub-domain", [1, 0, -1], format_func=lambda x: "Normal (+1)" if x == 1 else ("2 Level (0)" if x == 0 else ">=3 Level (-1)"))
-            features_dict["SSLfinal_State"] = st.selectbox("Status SSL", [1, 0, -1], format_func=lambda x: "Valid CA (+1)" if x == 1 else ("Ragu (0)" if x == 0 else "Tanpa SSL (-1)"))
+            features_dict["having_IP_Address"] = _pick("Host Berupa IP", "having_IP_Address", [1, -1], lambda x: "Domain (+1)" if x == 1 else "IP Address (-1)")
+            features_dict["URL_Length"] = _pick("Panjang URL", "URL_Length", [1, 0, -1], lambda x: "<54 (+1)" if x == 1 else ("54-75 (0)" if x == 0 else ">=75 (-1)"))
+            features_dict["Shortining_Service"] = _pick("URL Shortener", "Shortining_Service", [1, -1], lambda x: "Tidak (+1)" if x == 1 else "Ya (-1)")
+            features_dict["Prefix_Suffix"] = _pick("Tanda '-' Domain", "Prefix_Suffix", [1, -1], lambda x: "Tidak (+1)" if x == 1 else "Ada (-1)")
+            features_dict["having_Sub_Domain"] = _pick("Sub-domain", "having_Sub_Domain", [1, 0, -1], lambda x: "Normal (+1)" if x == 1 else ("2 Level (0)" if x == 0 else ">=3 Level (-1)"))
+            features_dict["SSLfinal_State"] = _pick("Status SSL", "SSLfinal_State", [1, 0, -1], lambda x: "Valid CA (+1)" if x == 1 else ("Ragu (0)" if x == 0 else "Tanpa SSL (-1)"))
         with c2:
-            features_dict["URL_of_Anchor"] = st.selectbox("Anchor Tag", [1, 0, -1])
-            features_dict["Request_URL"] = st.selectbox("External Request URL", [1, -1])
-            features_dict["Links_in_tags"] = st.selectbox("Links in Script/Meta", [1, 0, -1])
-            features_dict["SFH"] = st.selectbox("Server Form Handler", [1, 0, -1])
-            features_dict["Submitting_to_email"] = st.selectbox("Submit via mailto:", [1, -1])
-            features_dict["Iframe"] = st.selectbox("Hidden Iframe", [1, -1])
+            features_dict["URL_of_Anchor"] = _pick("Anchor Tag", "URL_of_Anchor", [1, 0, -1])
+            features_dict["Request_URL"] = _pick("External Request URL", "Request_URL", [1, -1])
+            features_dict["Links_in_tags"] = _pick("Links in Script/Meta", "Links_in_tags", [1, 0, -1])
+            features_dict["SFH"] = _pick("Server Form Handler", "SFH", [1, 0, -1])
+            features_dict["Submitting_to_email"] = _pick("Submit via mailto:", "Submitting_to_email", [1, -1])
+            features_dict["Iframe"] = _pick("Hidden Iframe", "Iframe", [1, -1])
         with c3:
-            features_dict["age_of_domain"] = st.selectbox("Umur Domain", [1, -1], format_func=lambda x: ">=6 Bulan (+1)" if x == 1 else "<6 Bulan (-1)")
-            features_dict["DNSRecord"] = st.selectbox("DNS Record", [1, -1])
-            features_dict["web_traffic"] = st.selectbox("Web Traffic", [1, 0, -1])
-            features_dict["Google_Index"] = st.selectbox("Google Index", [1, -1])
-            features_dict["Page_Rank"] = st.selectbox("PageRank", [1, -1])
-            features_dict["Statistical_report"] = st.selectbox("Blacklist PhishTank", [1, -1])
+            features_dict["age_of_domain"] = _pick("Umur Domain", "age_of_domain", [1, -1], lambda x: ">=6 Bulan (+1)" if x == 1 else "<6 Bulan (-1)")
+            features_dict["DNSRecord"] = _pick("DNS Record", "DNSRecord", [1, -1])
+            features_dict["web_traffic"] = _pick("Web Traffic", "web_traffic", [1, 0, -1])
+            features_dict["Google_Index"] = _pick("Google Index", "Google_Index", [1, -1])
+            features_dict["Page_Rank"] = _pick("PageRank", "Page_Rank", [1, -1])
+            features_dict["Statistical_report"] = _pick("Blacklist PhishTank", "Statistical_report", [1, -1])
+
+        with st.expander("12 Indikator Tambahan (Melengkapi 30 Fitur UCI)", expanded=False):
+            e1, e2, e3 = st.columns(3)
+            with e1:
+                features_dict["having_At_Symbol"] = _pick("Simbol '@'", "having_At_Symbol", [1, -1])
+                features_dict["double_slash_redirecting"] = _pick("Double Slash '//'", "double_slash_redirecting", [1, -1])
+                features_dict["Domain_registeration_length"] = _pick("Masa Registrasi Domain", "Domain_registeration_length", [1, -1])
+                features_dict["Favicon"] = _pick("Favicon Eksternal", "Favicon", [1, -1])
+            with e2:
+                features_dict["port"] = _pick("Port Standar", "port", [1, -1])
+                features_dict["HTTPS_token"] = _pick("Token 'https' di Domain", "HTTPS_token", [1, -1])
+                features_dict["Abnormal_URL"] = _pick("Abnormal URL (WHOIS)", "Abnormal_URL", [1, -1])
+                features_dict["Redirect"] = _pick("Jumlah Redirect", "Redirect", [1, 0])
+            with e3:
+                features_dict["on_mouseover"] = _pick("Status Bar on_mouseover", "on_mouseover", [1, -1])
+                features_dict["RightClick"] = _pick("Blokir Klik Kanan", "RightClick", [1, -1])
+                features_dict["popUpWidnow"] = _pick("Pop-up Window", "popUpWidnow", [1, -1])
+                features_dict["Links_pointing_to_page"] = _pick("Inbound Links ke Halaman", "Links_pointing_to_page", [1, 0, -1])
 
         run_btn = st.button("Analyze Feature Matrix", type="primary", width="stretch")
 
