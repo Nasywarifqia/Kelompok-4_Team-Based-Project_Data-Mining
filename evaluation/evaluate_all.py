@@ -50,9 +50,12 @@ CATALOG = [
 
 
 def main():
+    X_train = pd.read_csv(DATA_DIR / "X_train.csv")
+    y_train = pd.read_csv(DATA_DIR / "y_train.csv").squeeze()
     X_test = pd.read_csv(DATA_DIR / "X_test.csv")
     y_test = pd.read_csv(DATA_DIR / "y_test.csv").squeeze()
     scaler = joblib.load(DATA_DIR / "scaler.pkl")
+    X_train_scaled = scaler.transform(X_train)
     X_test_scaled = scaler.transform(X_test)
 
     rows, preds = [], {}
@@ -67,14 +70,22 @@ def main():
         y_pred = model.predict(X)
         y_proba = model.predict_proba(X)[:, 1]
         pred_time = time.perf_counter() - t0
+        X_tr = X_train_scaled if needs_scaling else X_train
+        y_train_pred = model.predict(X_tr)
+        train_acc = accuracy_score(y_train, y_train_pred)
+        train_f1 = f1_score(y_train, y_train_pred, pos_label=1)
+        test_f1 = f1_score(y_test, y_pred, pos_label=1)
         tn, fp, fn, tp = confusion_matrix(y_test, y_pred, labels=[0, 1]).ravel()
         rows.append({
             "Model": name,
             "PIC": pic,
+            "Train Accuracy": train_acc,
             "Accuracy": accuracy_score(y_test, y_pred),
             "Precision (Phishing)": precision_score(y_test, y_pred, pos_label=1),
             "Recall (Phishing)": recall_score(y_test, y_pred, pos_label=1),
-            "F1-Score (Phishing)": f1_score(y_test, y_pred, pos_label=1),
+            "Train F1 (Phishing)": train_f1,
+            "F1-Score (Phishing)": test_f1,
+            "Selisih F1 (Train-Test)": train_f1 - test_f1,
             "ROC-AUC": roc_auc_score(y_test, y_proba),
             "False Negative": int(fn),
             "False Positive": int(fp),
@@ -95,8 +106,16 @@ def main():
     lb.round(4).to_csv(OUT_DIR / "leaderboard.csv", index=False)
 
     md = lb.copy()
-    for c in ["Accuracy", "Precision (Phishing)", "Recall (Phishing)", "F1-Score (Phishing)"]:
+    for c in [
+        "Train Accuracy",
+        "Accuracy",
+        "Precision (Phishing)",
+        "Recall (Phishing)",
+        "Train F1 (Phishing)",
+        "F1-Score (Phishing)",
+    ]:
         md[c] = (md[c] * 100).map("{:.2f}%".format)
+    md["Selisih F1 (Train-Test)"] = (md["Selisih F1 (Train-Test)"] * 100).map("{:+.2f} pp".format)
     md["ROC-AUC"] = md["ROC-AUC"].map("{:.4f}".format)
     md["Waktu Prediksi (s)"] = md["Waktu Prediksi (s)"].map("{:.4f}".format)
     try:
