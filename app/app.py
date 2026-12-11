@@ -573,7 +573,7 @@ def load_scaler():
 def get_available_models():
     catalog = {
         "Random Forest": {"file": "random_forest_model.pkl", "needs_scaling": False, "pic": "Wawa"},
-        "K-Nearest Neighbors (k=11)": {"file": "knn_model.pkl", "needs_scaling": True, "pic": "Irfan"},
+        "K-Nearest Neighbors (k=5)": {"file": "knn_model.pkl", "needs_scaling": True, "pic": "Irfan"},
         "Naive Bayes (CategoricalNB)": {"file": "naive_bayes_model.pkl", "needs_scaling": False, "pic": "Gisca"},
         "Decision Tree (CART)": {"file": "decision_tree_model.pkl", "needs_scaling": False, "pic": "Laura"},
         "Logistic Regression": {"file": "logistic_regression_model.pkl", "needs_scaling": True, "pic": "Rapip"},
@@ -994,13 +994,13 @@ with tab_benchmark:
     else:
         st.info("Belum ada file `*_metrics.json` di folder `evaluation/`.")
 
-    cv_file = KOMPARASI_DIR / "cv_5fold_summary.csv"
+    cv_file = KOMPARASI_DIR / "cv_10fold_summary.csv"
     holm_file = KOMPARASI_DIR / "statistical_test_holm.csv"
     if cv_file.exists() and holm_file.exists():
         st.markdown("---")
         c_cv, c_holm = st.columns(2, gap="large")
         with c_cv:
-            st.caption("STRATIFIED 5-FOLD CROSS-VALIDATION (5,849 SAMPLES)")
+            st.caption("STRATIFIED 10-FOLD CROSS-VALIDATION (5,849 SAMPLES)")
             st.dataframe(pd.read_csv(cv_file), width="stretch", hide_index=True)
         with c_holm:
             st.caption("PAIRED T-TEST + HOLM-BONFERRONI CORRECTION")
@@ -1008,13 +1008,13 @@ with tab_benchmark:
 
     cm_img = KOMPARASI_DIR / "confusion_matrix_semua.png"
     roc_img = KOMPARASI_DIR / "roc_semua_model.png"
-    box_img = KOMPARASI_DIR / "cv_5fold_boxplot.png"
+    box_img = KOMPARASI_DIR / "cv_10fold_boxplot.png"
     if cm_img.exists() or roc_img.exists() or box_img.exists():
         st.markdown("---")
-        st.caption("DIAGNOSTIC PLOTS (CONFUSION MATRIX, ROC CURVES & 5-FOLD STABILITY)")
+        st.caption("DIAGNOSTIC PLOTS (CONFUSION MATRIX, ROC CURVES & 10-FOLD STABILITY)")
         plot_choice = st.radio(
             "Diagnostic View",
-            ["Confusion Matrix (5 Models)", "ROC-AUC Curves", "5-Fold CV Boxplot"],
+            ["Confusion Matrix (5 Models)", "ROC-AUC Curves", "10-Fold CV Boxplot"],
             horizontal=True,
             label_visibility="collapsed",
         )
@@ -1022,7 +1022,7 @@ with tab_benchmark:
             st.image(str(cm_img), width="stretch")
         elif plot_choice == "ROC-AUC Curves" and roc_img.exists():
             st.image(str(roc_img), width="stretch")
-        elif plot_choice == "5-Fold CV Boxplot" and box_img.exists():
+        elif plot_choice == "10-Fold CV Boxplot" and box_img.exists():
             st.image(str(box_img), width="stretch")
 
 
@@ -1056,9 +1056,9 @@ with tab_method:
     st.caption("TEAM ROSTER & RESPONSIBILITIES (KELOMPOK 4)")
     roster_df = pd.DataFrame([
         {"Anggota": "Laura", "Peran TBP": "Project Lead & Data Prep", "Algoritma": "Decision Tree (CART)", "Fokus": "Aturan keputusan if-then & pruning max_depth"},
-        {"Anggota": "Wawa", "Peran TBP": "Feature Engineer", "Algoritma": "Random Forest", "Fokus": "Ensemble bagging (300 trees) & feature importance"},
+        {"Anggota": "Wawa", "Peran TBP": "Feature Engineer", "Algoritma": "Random Forest", "Fokus": "Ensemble bagging (100 trees) & feature importance"},
         {"Anggota": "Gisca", "Peran TBP": "Evaluator & Benchmark", "Algoritma": "Naive Bayes (CategoricalNB)", "Fokus": "Evaluasi gabungan 5 model & skrip benchmark"},
-        {"Anggota": "Irfan", "Peran TBP": "Deployment Engineer", "Algoritma": "K-Nearest Neighbors (k=11)", "Fokus": "Tuning k berbasis jarak & dashboard Streamlit"},
+        {"Anggota": "Irfan", "Peran TBP": "Deployment Engineer", "Algoritma": "K-Nearest Neighbors (k=5)", "Fokus": "Tuning k berbasis jarak & dashboard Streamlit"},
         {"Anggota": "Rapip", "Peran TBP": "Business Analyst & Report", "Algoritma": "Logistic Regression", "Fokus": "Analisis koefisien linear & laporan akhir TBP"},
     ])
     st.dataframe(roster_df, width="stretch", hide_index=True)

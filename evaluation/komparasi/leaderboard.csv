@@ -1,6 +1,6 @@
 Peringkat,Model,PIC,Train Accuracy,Accuracy,Precision (Phishing),Recall (Phishing),Train F1 (Phishing),F1-Score (Phishing),Selisih F1 (Train-Test),ROC-AUC,False Negative,False Positive,Waktu Prediksi (s)
-1,K-Nearest Neighbors,Irfan,0.9378,0.9214,0.9183,0.9305,0.9403,0.9243,0.0159,0.976,42,50,2.4905
-2,Random Forest,Wawa,0.9919,0.9419,0.9573,0.9288,0.9921,0.9429,0.0493,0.9853,43,25,0.1773
-3,Logistic Regression,Rapip,0.9235,0.9162,0.9217,0.9156,0.9254,0.9186,0.0068,0.9776,51,47,0.0023
-4,Naive Bayes,Gisca,0.9293,0.9256,0.9434,0.9106,0.9308,0.9267,0.0041,0.9799,54,33,0.0215
-5,Decision Tree (CART),Laura,0.9575,0.9231,0.9386,0.9106,0.9586,0.9244,0.0342,0.9693,54,36,0.0031
+1,Random Forest,Wawa,0.9919,0.9393,0.9556,0.9255,0.9921,0.9403,0.0518,0.9845,45,26,0.0627
+2,K-Nearest Neighbors,Irfan,0.9562,0.9162,0.9161,0.9222,0.9576,0.9191,0.0385,0.9701,47,51,1.3976
+3,Decision Tree (CART),Laura,0.9701,0.9239,0.9342,0.9172,0.971,0.9256,0.0454,0.9574,50,39,0.0019
+4,Logistic Regression,Rapip,0.9241,0.9171,0.9261,0.9123,0.9261,0.9191,0.007,0.9772,53,44,0.0009
+5,Naive Bayes,Gisca,0.9295,0.9256,0.9434,0.9106,0.931,0.9267,0.0043,0.9798,54,33,0.0112

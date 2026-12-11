@@ -1,0 +1,6 @@
+Model,Accuracy Mean,Accuracy Std,Recall (Phishing) Mean,Recall (Phishing) Std,F1-Score (Phishing) Mean,F1-Score (Phishing) Std,ROC-AUC Mean,ROC-AUC Std
+Random Forest,0.9485,0.0058,0.9463,0.0108,0.95,0.0056,0.9893,0.0013
+Decision Tree (CART),0.9398,0.0096,0.9447,0.0118,0.9419,0.0092,0.9675,0.009
+Naive Bayes,0.9277,0.0091,0.9175,0.0142,0.929,0.0092,0.9808,0.0032
+K-Nearest Neighbors,0.9255,0.0094,0.9351,0.0137,0.9283,0.0091,0.9771,0.0066
+Logistic Regression,0.9215,0.0088,0.9165,0.0132,0.9234,0.0086,0.976,0.005

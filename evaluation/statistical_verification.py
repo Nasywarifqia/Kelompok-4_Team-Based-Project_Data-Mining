@@ -1,4 +1,4 @@
-"""Verifikasi konsistensi dan signifikansi statistik 5 model menggunakan Stratified 5-Fold CV dan Paired t-test (koreksi Holm-Bonferroni)."""
+"""Verifikasi konsistensi dan signifikansi statistik 5 model menggunakan Stratified 10-Fold CV dan Paired t-test (koreksi Holm-Bonferroni)."""
 from pathlib import Path
 
 import matplotlib
@@ -40,14 +40,14 @@ def holm_bonferroni(p_values):
 def build_models(n_features):
     categories = [[-1, 0, 1]] * n_features
     return {
-        "Random Forest": RandomForestClassifier(n_estimators=300, random_state=42, n_jobs=-1),
+        "Random Forest": RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1),
         "Decision Tree (CART)": DecisionTreeClassifier(
-            criterion="gini", max_depth=12, min_samples_leaf=1, min_samples_split=10, random_state=42
+            criterion="gini", max_depth=12, min_samples_leaf=1, min_samples_split=2, random_state=42
         ),
-        "Naive Bayes": make_pipeline(OrdinalEncoder(categories=categories), CategoricalNB(alpha=2.0, min_categories=3)),
-        "K-Nearest Neighbors": make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=11, n_jobs=-1)),
+        "Naive Bayes": make_pipeline(OrdinalEncoder(categories=categories), CategoricalNB(alpha=5.0, min_categories=3)),
+        "K-Nearest Neighbors": make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=5, n_jobs=-1)),
         "Logistic Regression": make_pipeline(
-            StandardScaler(), LogisticRegression(C=10.0, solver="lbfgs", l1_ratio=0, max_iter=5000, tol=1e-8, random_state=42)
+            StandardScaler(), LogisticRegression(C=0.1, solver="lbfgs", l1_ratio=0, max_iter=5000, tol=1e-8, random_state=42)
         ),
     }
 
@@ -57,7 +57,7 @@ def main():
     y = pd.concat([pd.read_csv(DATA_DIR / "y_train.csv"), pd.read_csv(DATA_DIR / "y_test.csv")], ignore_index=True).squeeze()
 
     models = build_models(X.shape[1])
-    skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    skf = StratifiedKFold(n_splits=10, shuffle=True, random_state=42)
 
     fold_records = []
     for fold_idx, (tr_idx, val_idx) in enumerate(skf.split(X, y), start=1):
@@ -79,7 +79,7 @@ def main():
             })
 
     folds_df = pd.DataFrame(fold_records)
-    folds_df.round(4).to_csv(OUT_DIR / "cv_5fold_per_fold.csv", index=False)
+    folds_df.round(4).to_csv(OUT_DIR / "cv_10fold_per_fold.csv", index=False)
 
     metrics = ["Accuracy", "Recall (Phishing)", "F1-Score (Phishing)", "ROC-AUC"]
     summary_rows = []
@@ -92,7 +92,7 @@ def main():
         summary_rows.append(row)
 
     summary_df = pd.DataFrame(summary_rows).sort_values("F1-Score (Phishing) Mean", ascending=False).reset_index(drop=True)
-    summary_df.to_csv(OUT_DIR / "cv_5fold_summary.csv", index=False)
+    summary_df.to_csv(OUT_DIR / "cv_10fold_summary.csv", index=False)
 
     # Uji t-test berpasangan + koreksi Holm terhadap model terbaik per metrik (F1 & Recall)
     stat_rows = []
@@ -115,7 +115,7 @@ def main():
                 "t_statistic": round(t_val, 4),
                 "p_value_raw": round(p_r, 4),
                 "p_value_holm": round(p_h, 4),
-                "Signifikan (alpha=0.05)": "Ya" if p_h < 0.05 else "Tidak (Setara)",
+                "Signifikan (alpha=0.05)": "Ya" if p_h < 0.05 else "Tidak signifikan",
             })
 
     stat_df = pd.DataFrame(stat_rows)
@@ -126,15 +126,15 @@ def main():
     for ax, metric in zip(axes, ["F1-Score (Phishing)", "Recall (Phishing)"]):
         data = [folds_df[folds_df["Model"] == m][metric].values for m in order]
         ax.boxplot(data, tick_labels=order, showmeans=True)
-        ax.set_title(f"Distribusi 5-Fold CV — {metric}")
+        ax.set_title(f"Distribusi 10-Fold CV — {metric}")
         ax.set_ylabel("Skor")
         ax.tick_params(axis="x", rotation=20)
         ax.grid(axis="y", alpha=0.3)
     plt.tight_layout()
-    plt.savefig(OUT_DIR / "cv_5fold_boxplot.png", dpi=150)
+    plt.savefig(OUT_DIR / "cv_10fold_boxplot.png", dpi=150)
     plt.close()
 
-    print("=== RINGKASAN 5-FOLD CV ===")
+    print("=== RINGKASAN 10-FOLD CV ===")
     print(summary_df.to_string(index=False))
     print("\n=== UJI T-TEST BERPASANGAN + KOREKSI HOLM ===")
     print(stat_df.to_string(index=False))

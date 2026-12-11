@@ -1,15 +1,15 @@
 {
-  "Algoritma": "K-Nearest Neighbors (k=11)",
+  "Algoritma": "K-Nearest Neighbors (k=5)",
   "PIC": "Irfan",
   "best_params": {
-    "n_neighbors": 11,
+    "n_neighbors": 5,
     "metric": "minkowski",
     "p": 2
   },
-  "Accuracy": 0.9214,
-  "Precision (Phishing)": 0.9183,
-  "Recall (Phishing)": 0.9305,
-  "F1-Score (Phishing)": 0.9243,
-  "ROC-AUC": 0.976,
-  "Train Time (s)": 0.0018
+  "Accuracy": 0.9162,
+  "Precision (Phishing)": 0.9161,
+  "Recall (Phishing)": 0.9222,
+  "F1-Score (Phishing)": 0.9191,
+  "ROC-AUC": 0.9701,
+  "Train Time (s)": 0.0012
 }

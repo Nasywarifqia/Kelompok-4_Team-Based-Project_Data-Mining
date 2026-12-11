@@ -1,9 +1,9 @@
 Metrik,Model Terbaik,Pembanding,t_statistic,p_value_raw,p_value_holm,Signifikan (alpha=0.05)
-F1-Score (Phishing),Random Forest,Decision Tree (CART),13.3342,0.0002,0.0005,Ya
-F1-Score (Phishing),Random Forest,Naive Bayes,5.4836,0.0054,0.0054,Ya
-F1-Score (Phishing),Random Forest,K-Nearest Neighbors,10.2242,0.0005,0.001,Ya
-F1-Score (Phishing),Random Forest,Logistic Regression,21.9821,0.0,0.0001,Ya
-Recall (Phishing),Random Forest,Decision Tree (CART),2.5822,0.0612,0.1224,Tidak (Setara)
-Recall (Phishing),Random Forest,Naive Bayes,5.0536,0.0072,0.0216,Ya
-Recall (Phishing),Random Forest,K-Nearest Neighbors,1.0474,0.354,0.354,Tidak (Setara)
-Recall (Phishing),Random Forest,Logistic Regression,11.4021,0.0003,0.0013,Ya
+F1-Score (Phishing),Random Forest,Decision Tree (CART),2.331,0.0447,0.0447,Ya
+F1-Score (Phishing),Random Forest,Naive Bayes,6.8764,0.0001,0.0002,Ya
+F1-Score (Phishing),Random Forest,K-Nearest Neighbors,6.9638,0.0001,0.0002,Ya
+F1-Score (Phishing),Random Forest,Logistic Regression,15.3169,0.0,0.0,Ya
+Recall (Phishing),Random Forest,Decision Tree (CART),0.3285,0.7501,0.7501,Tidak signifikan
+Recall (Phishing),Random Forest,Naive Bayes,7.8565,0.0,0.0001,Ya
+Recall (Phishing),Random Forest,K-Nearest Neighbors,3.5544,0.0062,0.0123,Ya
+Recall (Phishing),Random Forest,Logistic Regression,12.0388,0.0,0.0,Ya
