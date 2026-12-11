@@ -2,7 +2,7 @@
   "Algoritma": "Logistic Regression",
   "PIC": "Rapip",
   "best_params": {
-    "C": 10.0,
+    "C": 0.1,
     "solver": "lbfgs",
     "l1_ratio": 0,
     "max_iter": 5000,
@@ -10,62 +10,62 @@
     "random_state": 42
   },
   "threshold": 0.5,
-  "Accuracy": 0.9162393162393162,
-  "Precision (Phishing)": 0.9216666666666666,
-  "Recall (Phishing)": 0.9155629139072847,
-  "F1-Score (Phishing)": 0.9186046511627907,
-  "Specificity": 0.9169611307420494,
-  "False Positive Rate": 0.08303886925795052,
-  "False Negative Rate": 0.08443708609271523,
-  "Negative Predictive Value": 0.9105263157894737,
-  "Balanced Accuracy": 0.9162620223246671,
-  "ROC-AUC": 0.9776139049446564,
-  "Average Precision": 0.9797097036414839,
-  "Log Loss": 0.1921353739489311,
-  "Brier Score": 0.059028599153278544,
-  "Train Time (s)": 0.013981666998006403,
-  "Prediction Time (s)": 0.0007012499845586717,
-  "CV Time (s)": 0.7671754999901168,
-  "CV F1 Mean": 0.9230973426055351,
-  "CV F1 Std": 0.0024917873247933607,
+  "Accuracy": 0.917094017094017,
+  "Precision (Phishing)": 0.9260504201680673,
+  "Recall (Phishing)": 0.9122516556291391,
+  "F1-Score (Phishing)": 0.9190992493744787,
+  "Specificity": 0.9222614840989399,
+  "False Positive Rate": 0.07773851590106007,
+  "False Negative Rate": 0.08774834437086093,
+  "Negative Predictive Value": 0.9078260869565218,
+  "Balanced Accuracy": 0.9172565698640396,
+  "ROC-AUC": 0.9771868345306907,
+  "Average Precision": 0.9792538129633114,
+  "Log Loss": 0.19485486826648638,
+  "Brier Score": 0.05906490721771375,
+  "Train Time (s)": 0.0108,
+  "Prediction Time (s)": 0.0006077000289224088,
+  "CV Time (s)": 3.941584200016223,
+  "CV F1 Mean": 0.9237577143399006,
+  "CV F1 Std": 0.007596993153519529,
   "Confusion Matrix": {
-    "TN": 519,
-    "FP": 47,
-    "FN": 51,
-    "TP": 553
+    "TN": 522,
+    "FP": 44,
+    "FN": 53,
+    "TP": 551
   },
   "Classification Report": {
     "Legitimate (0)": {
-      "precision": 0.9105263157894737,
-      "recall": 0.9169611307420494,
-      "f1-score": 0.9137323943661971,
+      "precision": 0.9078260869565218,
+      "recall": 0.9222614840989399,
+      "f1-score": 0.9149868536371604,
       "support": 566.0
     },
     "Phishing (1)": {
-      "precision": 0.9216666666666666,
-      "recall": 0.9155629139072847,
-      "f1-score": 0.9186046511627907,
+      "precision": 0.9260504201680673,
+      "recall": 0.9122516556291391,
+      "f1-score": 0.9190992493744787,
       "support": 604.0
     },
-    "accuracy": 0.9162393162393162,
+    "accuracy": 0.917094017094017,
     "macro avg": {
-      "precision": 0.9160964912280702,
-      "recall": 0.9162620223246671,
-      "f1-score": 0.9161685227644939,
+      "precision": 0.9169382535622945,
+      "recall": 0.9172565698640396,
+      "f1-score": 0.9170430515058196,
       "support": 1170.0
     },
     "weighted avg": {
-      "precision": 0.916277402908982,
-      "recall": 0.9162393162393162,
-      "f1-score": 0.9162476448834128,
+      "precision": 0.9172342042725674,
+      "recall": 0.917094017094017,
+      "f1-score": 0.9171098340006991,
       "support": 1170.0
     }
   },
-  "Train Accuracy": 0.9234879247702501,
-  "Train F1": 0.9254166666666667,
-  "intercept": -0.4538148119372385,
-  "original_intercept": -3.7771059937954554,
-  "n_iter": 57,
+  "Train Accuracy": 0.9241290874118402,
+  "Train F1": 0.9260570714434493,
+  "intercept": -0.015066321026569076,
+  "original_intercept": -1.696855459766588,
+  "n_iter": 32,
   "data": {
     "train_shape": [
       4679,
@@ -79,17 +79,17 @@
     "overlap_vectors": 24
   },
   "versions": {
-    "python": "3.12.14",
+    "python": "3.14.2",
     "sklearn": "1.8.0",
-    "pandas": "2.2.3",
-    "numpy": "2.3.5",
-    "joblib": "1.6.0"
+    "pandas": "3.0.2",
+    "numpy": "2.4.2",
+    "joblib": "1.5.3"
   },
   "sha256_input": {
-    "X_train.csv": "40eb4b1716e0da77a7c86543eaee1fb4eb3f805b287a76b133c04c12b8167413",
-    "X_test.csv": "d8859b09001614db08ba9730bb5c562b3c10c4c04323f1349555ec62d77f5db7",
-    "y_train.csv": "86f5f1d9e2fe301b5428c7f094042f7ffea41809a6fcd9e088af3ce2ba84adc0",
-    "y_test.csv": "23f4bed511c5e236601b8479bc664391eb19c87f0c9d183d037ba730ff1e319e",
+    "X_train.csv": "2eb2ca7e7765ae8ad543c9f51ede28d1aa7f44a512f1d69f9cdb60652c6ed27f",
+    "X_test.csv": "c324f78777e57f5d9bfa13074922c7ede9ba1b295a5a84c3a3296148ae337602",
+    "y_train.csv": "60a9ea0b1a33be81d311630281430e0673397ed12ed6fd293a56c172609b6691",
+    "y_test.csv": "c274624ef858d1c1e0600126085fba670133be26b78e0456bf39aabafd4742fa",
     "scaler.pkl": "9d4b4fc9d74212c1d6c3f4d5995e37c6768553ba34468957640cc34f75567d12"
   }
 }
